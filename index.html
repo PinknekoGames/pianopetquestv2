@@ -1,0 +1,997 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Piano Pet Quest — Sight Reading Adventure</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --ink: #3f2a20;
+      --muted: #806458;
+      --gold: #f59e0b;
+      --cream: #fff8e8;
+      --green: #22a55b;
+      --red: #e74c3c;
+      --purple: #7457d9;
+      --white-key-width: 26px;
+      --key-gap: 1px;
+      --black-key-width: 20px;
+    }
+    body {
+      min-height: 100vh;
+      padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+      color: var(--ink);
+      font-family: "Comic Sans MS", "Chalkboard SE", "Segoe UI", system-ui, sans-serif;
+      background: linear-gradient(180deg, #ccecff 0%, #eaf8ff 45%, #fff0bd 100%);
+      -webkit-tap-highlight-color: transparent;
+      overscroll-behavior: contain;
+    }
+    button, select { font: inherit; touch-action: manipulation; }
+    .game {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 18px;
+      border: 3px solid #ffd18a;
+      border-radius: 28px;
+      background: rgba(255,255,255,.96);
+      box-shadow: 0 14px 44px rgba(63,42,32,.14);
+    }
+    .header { text-align: center; }
+    .level-badge {
+      display: inline-block;
+      padding: 4px 14px;
+      border-radius: 20px;
+      color: #743d00;
+      background: #fff1b8;
+      font-size: 12px;
+      font-weight: 800;
+    }
+    h1 { margin: 4px 0 2px; font-size: clamp(23px, 5vw, 32px); }
+    .subtitle { color: var(--muted); font-size: 13px; }
+    .stats {
+      display: flex;
+      justify-content: center;
+      gap: 8px;
+      margin: 12px 0 8px;
+      flex-wrap: wrap;
+    }
+    .pill {
+      min-width: 78px;
+      padding: 6px 10px;
+      border: 2px solid #ffdc9e;
+      border-radius: 16px;
+      background: var(--cream);
+      text-align: center;
+      font-weight: 900;
+      font-size: 13px;
+    }
+    .pill small { display: block; color: var(--muted); font-size: 8px; letter-spacing: .08em; text-transform: uppercase; }
+    .hearts { padding-top: 7px; font-size: 21px; letter-spacing: 2px; }
+    .heart.lost { opacity: .18; filter: grayscale(1); }
+    .progress-row { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 12px; font-weight: 800; }
+    .track { width: min(240px, 48vw); height: 12px; overflow: hidden; border-radius: 9px; background: #e8e5df; }
+    .progress-fill { width: 0; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #ffb328, #ffdc58); transition: width .3s; }
+
+    .quest-grid {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 225px;
+      gap: 12px;
+      margin-top: 12px;
+    }
+    .play-area {
+      position: relative;
+      min-height: 390px;
+      overflow: hidden;
+      border: 3px solid #86c9ed;
+      border-radius: 22px;
+      background: linear-gradient(180deg, #bde7ff, #e9f8ff 58%, #ffe9a6);
+      box-shadow: inset 0 4px 18px rgba(64,122,157,.12);
+    }
+    .clef-badge {
+      position: absolute;
+      z-index: 10;
+      top: 10px;
+      left: 11px;
+      padding: 4px 9px;
+      border-radius: 10px;
+      background: rgba(255,255,255,.86);
+      color: #5135b5;
+      font-size: 11px;
+      font-weight: 900;
+    }
+    .timer-wrap { position: absolute; z-index: 12; bottom: 47px; left: 50%; width: 200px; transform: translateX(-50%); text-align: center; }
+    .timer-track { height: 9px; overflow: hidden; border: 1px solid rgba(0,0,0,.1); border-radius: 8px; background: rgba(255,255,255,.7); }
+    .timer-fill { width: 100%; height: 100%; transform-origin: left; background: linear-gradient(90deg, #21b566, #efc329, #e94c45); }
+    .timer-label { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 8px; background: rgba(255,255,255,.82); font-size: 11px; font-weight: 900; }
+    .sequence {
+      position: absolute;
+      z-index: 12;
+      top: 47px;
+      left: 50%;
+      display: none;
+      gap: 5px;
+      transform: translateX(-50%);
+      padding: 5px 9px;
+      border: 2px solid #c9bffc;
+      border-radius: 12px;
+      background: rgba(255,255,255,.9);
+    }
+    .sequence.show { display: flex; }
+    .sequence:empty { display: none !important; }
+    .sequence-dot {
+      width: 24px;
+      height: 24px;
+      display: grid;
+      place-items: center;
+      border-radius: 50%;
+      background: #ebe8ff;
+      color: #5941bd;
+      font-size: 10px;
+      font-weight: 900;
+    }
+    .sequence-dot.current { outline: 3px solid #ffb62d; transform: scale(1.08); }
+    .sequence-dot.done { background: #bff0ce; color: #187441; }
+    .landing {
+      position: absolute;
+      inset: auto 0 0;
+      height: 42px;
+      display: grid;
+      place-items: center;
+      border-top: 3px dashed var(--gold);
+      color: #a85e00;
+      background: linear-gradient(transparent, rgba(245,158,11,.18));
+      font-size: 10px;
+      font-weight: 900;
+      letter-spacing: .16em;
+    }
+    .falling-staff { position: absolute; z-index: 5; left: 50%; width: 228px; transform: translateX(-50%); will-change: top; filter: drop-shadow(0 7px 12px rgba(0,0,0,.13)); }
+    .parachute { position: relative; width: 90px; height: 43px; margin: 0 auto; }
+    .parachute-canopy {
+      position: absolute;
+      top: 2px;
+      left: 9px;
+      width: 72px;
+      height: 27px;
+      border: 2px solid #d67c34;
+      border-radius: 50px 50px 8px 8px;
+      background: linear-gradient(90deg, #f26161 0 20%, #ffbd3e 20% 40%, #6dcc79 40% 60%, #52b9e9 60% 80%, #9a70df 80% 100%);
+      box-shadow: inset 0 -5px 0 rgba(255,255,255,.2);
+    }
+    .parachute-lines {
+      position: absolute;
+      top: 27px;
+      left: 25px;
+      width: 40px;
+      height: 16px;
+      background:
+        linear-gradient(to bottom right, transparent 47%, #8a735f 48% 52%, transparent 53%),
+        linear-gradient(to bottom left, transparent 47%, #8a735f 48% 52%, transparent 53%);
+    }
+    .staff-card { position: relative; width: 228px; height: 154px; border: 2px solid #dce2e7; border-radius: 15px; background: #fff; }
+    .staff-lines { position: absolute; inset: 38px 14px auto; height: 64px; background: repeating-linear-gradient(to bottom, #8c98a4 0 2px, transparent 2px 15px); }
+    .clef-symbol { position: absolute; z-index: 2; left: 20px; color: #5b46bd; font-family: serif; font-size: 50px; line-height: 1; }
+    .clef-symbol.treble { top: 41px; }
+    .clef-symbol.bass { top: 40px; font-size: 45px; }
+    .note-head { position: absolute; z-index: 4; left: 113px; width: 19px; height: 14px; border-radius: 50%; background: #172033; transform: rotate(-14deg); }
+    .note-stem { position: absolute; z-index: 3; left: 130px; width: 2px; height: 38px; background: #172033; }
+    .note-stem.down { left: 113px; }
+    .accidental { position: absolute; z-index: 4; left: 87px; color: #172033; font-family: serif; font-size: 30px; line-height: 1; }
+    .ledger { position: absolute; z-index: 3; left: 99px; width: 47px; height: 2px; background: #8c98a4; }
+    .answer-reveal {
+      position: absolute;
+      z-index: 18;
+      top: 83px;
+      left: 50%;
+      display: none;
+      transform: translateX(-50%);
+      padding: 6px 13px;
+      border: 2px solid #ef8c87;
+      border-radius: 12px;
+      background: #fff4f3;
+      color: #a72a22;
+      font-size: 13px;
+      font-weight: 900;
+    }
+    .answer-reveal.show { display: block; }
+    .overlay {
+      position: absolute;
+      z-index: 50;
+      inset: 0;
+      display: none;
+      place-items: center;
+      padding: 18px;
+      background: rgba(35,28,24,.58);
+      backdrop-filter: blur(4px);
+    }
+    .overlay.show { display: grid; }
+    .overlay-box { max-width: 390px; padding: 24px; border: 3px solid #ffd18a; border-radius: 23px; background: #fff; text-align: center; box-shadow: 0 18px 55px rgba(0,0,0,.24); }
+    .overlay-box h2 { margin-bottom: 6px; font-size: 27px; }
+    .overlay-box p { margin: 5px 0 12px; color: var(--muted); font-size: 13px; }
+    .pet-celebration { position: relative; min-height: 122px; display: grid; place-items: center; margin: 4px auto; overflow: hidden; }
+    .pet-celebration::before {
+      content: "✨  ⭐  ✨  ⭐  ✨";
+      position: absolute;
+      inset: 2px 0 auto;
+      color: #f6b812;
+      font-size: 23px;
+      animation: celebrationSpin 2.4s linear infinite;
+    }
+    .new-pet-emoji { position: relative; z-index: 2; font-size: 76px; animation: petArrives .85s cubic-bezier(.2,.9,.2,1.25) both, petFloat 2s .85s ease-in-out infinite; }
+    .new-pet-name { color: #5b3fc0; font-size: 18px; font-weight: 900; }
+    @keyframes petArrives { from { opacity: 0; transform: translateY(50px) scale(.2) rotate(-18deg); } 70% { transform: translateY(-9px) scale(1.2) rotate(8deg); } to { opacity: 1; transform: none; } }
+    @keyframes celebrationSpin { to { transform: rotate(360deg); } }
+
+    .pet-panel {
+      position: relative;
+      overflow: hidden;
+      padding: 16px 13px;
+      border: 3px solid #cbbcf5;
+      border-radius: 22px;
+      background: radial-gradient(circle at 50% 17%, #fff 0 14%, transparent 15%), linear-gradient(180deg, #eee8ff, #fff8e4);
+      text-align: center;
+      box-shadow: 0 8px 20px rgba(91,63,192,.13);
+    }
+    .pet-panel h2 { color: #5135b5; font-size: 19px; }
+    .active-pet { margin: 7px 0 0; font-size: 76px; line-height: 1.15; filter: drop-shadow(0 7px 5px rgba(76,53,133,.18)); animation: petFloat 2.2s ease-in-out infinite; transform-origin: bottom center; }
+    .active-pet.fed { animation: petFed .65s cubic-bezier(.2,.8,.2,1.25); }
+    .pet-name { font-size: 15px; font-weight: 900; color: #5b3fc0; }
+    .food-meter { height: 13px; margin: 9px 2px 5px; overflow: hidden; border: 2px solid #d4c9ee; border-radius: 9px; background: #e9e3f5; }
+    .food-fill { height: 100%; width: 0; border-radius: inherit; background: linear-gradient(90deg, #55c77e, #a1de72); transition: width .3s; }
+    .pet-hint { min-height: 34px; color: var(--muted); font-size: 11px; line-height: 1.35; }
+    .pet-team { min-height: 64px; display: flex; justify-content: center; align-content: center; gap: 5px; flex-wrap: wrap; margin-top: 9px; padding-top: 9px; border-top: 2px dashed #cfc5e4; }
+    .pet-bubble { width: 37px; height: 37px; display: grid; place-items: center; border: 2px solid #d6cbef; border-radius: 50%; background: rgba(255,255,255,.88); font-size: 23px; animation: teamPop .4s ease both; }
+    @keyframes petFloat { 50% { transform: translateY(-7px) rotate(3deg); } }
+    @keyframes petFed { 35% { transform: translateY(-15px) scale(1.18) rotate(-8deg); } 65% { transform: translateY(-8px) scale(1.12) rotate(7deg); } }
+    @keyframes teamPop { from { opacity: 0; transform: scale(.3); } to { opacity: 1; transform: scale(1); } }
+    .dragon-zone { display: none; margin-top: 10px; padding: 9px; border: 2px solid #e98b6f; border-radius: 15px; background: #fff0e8; }
+    .dragon-zone.show { display: block; }
+    .dragon { font-size: 54px; filter: drop-shadow(0 5px 3px rgba(108,49,25,.18)); }
+    .dragon.hit { animation: dragonHit .35s ease; }
+    @keyframes dragonHit { 50% { transform: translateX(8px) rotate(5deg); filter: saturate(2); } }
+    .dragon-bar { height: 10px; overflow: hidden; border-radius: 8px; background: #e0c1b9; }
+    .dragon-fill { width: 100%; height: 100%; background: #d44935; transition: width .35s; }
+    .dragon-label { margin-top: 3px; color: #8f3829; font-size: 10px; font-weight: 900; }
+
+    .feedback { min-height: 28px; margin: 10px 0 7px; text-align: center; font-size: 17px; font-weight: 900; }
+    .feedback.correct { color: var(--green); }
+    .feedback.wrong { color: var(--red); }
+    .feedback.hurry { color: #c46c00; }
+    .controls { display: flex; justify-content: center; gap: 9px; flex-wrap: wrap; }
+    .btn { min-height: 44px; padding: 10px 18px; border: 0; border-radius: 12px; cursor: pointer; font-weight: 900; transition: transform .15s; }
+    .btn:hover { transform: translateY(-2px); }
+    .btn.primary { color: #fff; background: linear-gradient(135deg, #f09c12, #ffc83d); box-shadow: 0 4px 12px rgba(221,137,0,.25); }
+    .btn.secondary { color: #643d1f; border: 2px solid #ffd08b; background: #fff7e7; }
+    .custom-panel {
+      max-width: 610px;
+      display: none;
+      grid-template-columns: minmax(190px, 1fr) minmax(135px, .55fr) auto;
+      align-items: end;
+      gap: 10px;
+      margin: 10px auto 0;
+      padding: 12px;
+      border: 2px solid #cbbcf5;
+      border-radius: 16px;
+      background: linear-gradient(135deg, #f8f5ff, #fff9ec);
+      box-shadow: 0 5px 15px rgba(91,63,192,.08);
+    }
+    .custom-panel.show { display: grid; }
+    .custom-field { display: grid; gap: 4px; color: #624e7b; font-size: 10px; font-weight: 900; text-transform: uppercase; letter-spacing: .06em; }
+    .custom-field select {
+      width: 100%;
+      min-height: 44px;
+      padding: 9px 10px;
+      border: 2px solid #d9d0ef;
+      border-radius: 10px;
+      color: var(--ink);
+      background: #fff;
+      font: inherit;
+      font-size: 12px;
+      font-weight: 800;
+      text-transform: none;
+      letter-spacing: 0;
+    }
+    .custom-note { grid-column: 1 / -1; color: var(--muted); text-align: center; font-size: 10px; }
+    .sound { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 7px; color: var(--muted); font-size: 11px; }
+
+    .keyboard-section { margin-top: 12px; padding: 13px 8px; overflow-x: auto; border: 2px solid #ffd18a; border-radius: 20px; background: linear-gradient(#fff, #fff8e8); overscroll-behavior-x: contain; -webkit-overflow-scrolling: touch; }
+    .keyboard-title { margin-bottom: 7px; text-align: center; color: #744b2c; font-size: 12px; font-weight: 900; }
+    .piano-wrap { width: max-content; min-width: 100%; display: flex; justify-content: center; }
+    .piano { position: relative; display: inline-block; user-select: none; -webkit-user-select: none; touch-action: manipulation; }
+    .white-keys { display: flex; gap: var(--key-gap); }
+    .white-key {
+      position: relative;
+      z-index: 1;
+      width: var(--white-key-width);
+      height: 142px;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      align-items: center;
+      padding: 0 0 9px;
+      border: 1px solid #bbb;
+      border-top: 0;
+      border-radius: 0 0 7px 7px;
+      background: linear-gradient(#fff 0 82%, #e7e7e7);
+      box-shadow: 0 2px 4px rgba(0,0,0,.1);
+    }
+    .white-key.active { background: linear-gradient(#c9f5d7, #5ed98a); transform: translateY(3px); }
+    .white-key .note-label { color: #555; font-size: 13px; font-weight: 900; }
+    .black-keys { position: absolute; z-index: 2; inset: 0 0 auto; height: 90px; pointer-events: none; }
+    .black-key {
+      position: absolute;
+      left: calc(var(--white-before) * (var(--white-key-width) + var(--key-gap)) - (var(--black-key-width) / 2));
+      width: var(--black-key-width);
+      height: 90px;
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 0 1px 5px;
+      border-radius: 0 0 5px 5px;
+      color: #e9e7ef;
+      background: linear-gradient(#374151, #101827);
+      box-shadow: 0 3px 6px rgba(0,0,0,.3);
+      pointer-events: auto;
+      text-align: center;
+      font-size: 9px;
+      font-weight: 900;
+      line-height: 1.15;
+    }
+    .black-key.active { background: linear-gradient(#6fd493, #1a7741); transform: translateY(3px); }
+    .middle-c::after { content: ""; position: absolute; top: 5px; width: 8px; height: 8px; border-radius: 50%; background: var(--gold); }
+    .typing-help { margin-top: 7px; color: #998f88; text-align: center; font-size: 10px; }
+    .spark { position: absolute; z-index: 30; pointer-events: none; font-size: 24px; animation: pop 850ms ease-out forwards; }
+    @keyframes pop { from { opacity: 1; transform: translate(-50%, 0) scale(.4); } to { opacity: 0; transform: translate(-50%, -90px) scale(1.5) rotate(25deg); } }
+
+    @media (max-width: 820px) {
+      .game { padding: 12px; }
+      .quest-grid { grid-template-columns: 1fr; }
+      .pet-panel { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 4px 14px; text-align: left; }
+      .pet-panel h2, .pet-team, .dragon-zone { grid-column: 1 / -1; text-align: center; }
+      .active-pet { grid-row: 2 / 5; margin: 0; }
+      .food-meter { margin: 2px 0; }
+      .custom-panel { grid-template-columns: 1fr 1fr; }
+      .custom-panel .btn { grid-column: 1 / -1; }
+    }
+    @media (max-width: 470px) {
+      :root { --white-key-width: 24px; --black-key-width: 18px; }
+      body { padding: max(6px, env(safe-area-inset-top)) max(6px, env(safe-area-inset-right)) max(8px, env(safe-area-inset-bottom)) max(6px, env(safe-area-inset-left)); }
+      .game { padding: 9px; border-radius: 20px; }
+      .custom-panel { grid-template-columns: 1fr; }
+      .custom-panel .btn, .custom-note { grid-column: 1; }
+    }
+    @media (pointer: coarse) {
+      .white-key { height: 152px; }
+      .black-key { height: 96px; }
+      .controls { gap: 11px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; }
+    }
+  </style>
+</head>
+<body>
+  <main class="game" id="game">
+    <header class="header">
+      <div class="level-badge" id="levelBadge">Level 1 — Treble (5 notes)</div>
+      <h1>🎵 Piano Pet Quest</h1>
+      <p class="subtitle">Read notes, care for pets, and build a team to face the dragon!</p>
+    </header>
+
+    <section class="stats" aria-label="Game status">
+      <div class="hearts" id="hearts" aria-label="3 lives">❤️❤️❤️</div>
+      <div class="pill"><small>Pets</small><span id="petsDisplay">1</span></div>
+      <div class="pill"><small>Pet snacks</small><span id="foodDisplay">0</span></div>
+      <div class="pill"><small>Streak</small><span id="streakDisplay">0</span></div>
+      <div class="pill"><small>Flow</small><span id="flowDisplay">Steady</span></div>
+    </section>
+    <div class="progress-row">
+      <span>⭐ Level <span id="levelNumber">1</span></span>
+      <div class="track"><div class="progress-fill" id="progressFill"></div></div>
+      <span><span id="remainingDisplay">7</span> left</span>
+    </div>
+
+    <section class="quest-grid">
+      <div class="play-area" id="playArea">
+        <div class="clef-badge" id="clefBadge">𝄞 Treble Clef</div>
+        <div class="timer-wrap">
+          <div class="timer-track"><div class="timer-fill" id="timerFill"></div></div>
+          <div class="timer-label" id="timerLabel">6.0s</div>
+        </div>
+        <div class="sequence" id="sequence" aria-label="Melody progress"></div>
+        <div class="answer-reveal" id="answerReveal"></div>
+        <div id="staffContainer"></div>
+        <div id="effects"></div>
+        <div class="landing">🎯 LANDING ZONE</div>
+
+        <div class="overlay" id="pauseOverlay">
+          <div class="overlay-box"><h2>⏸ Paused</h2><p>Your note and exact time remaining are safe.</p><button class="btn primary" id="resumeButton">▶ Resume</button></div>
+        </div>
+        <div class="overlay" id="levelOverlay">
+          <div class="overlay-box">
+            <h2>🎉 New Pet Collected!</h2>
+            <div class="pet-celebration"><div class="new-pet-emoji" id="newPetEmoji">🐱</div></div>
+            <div class="new-pet-name" id="newPetName">Mochi the Cat</div>
+            <p id="levelCompleteText"></p>
+            <button class="btn primary" id="nextLevelButton">Meet the Next Level ▶</button>
+          </div>
+        </div>
+        <div class="overlay" id="gameOverOverlay">
+          <div class="overlay-box"><h2 id="gameOverTitle">💛 Try Again!</h2><p id="gameOverText"></p><button class="btn primary" id="restartButton">🔄 New Quest</button></div>
+        </div>
+      </div>
+
+      <aside class="pet-panel">
+        <h2>🐾 Pet Team</h2>
+        <div class="active-pet" id="activePet">🐶</div>
+        <div class="pet-name" id="petName">Pip the Puppy</div>
+        <div class="food-meter"><div class="food-fill" id="foodFill"></div></div>
+        <div class="pet-hint" id="petHint">Every correct note feeds Pip. Complete the level to collect a new pet!</div>
+        <div class="pet-team" id="petTeam">🐶</div>
+        <div class="dragon-zone" id="dragonZone">
+          <div class="dragon" id="dragon">🐉</div>
+          <div class="dragon-bar"><div class="dragon-fill" id="dragonFill"></div></div>
+          <div class="dragon-label" id="dragonLabel">Dragon power: 12</div>
+        </div>
+      </aside>
+    </section>
+
+    <div class="feedback" id="feedback" role="status" aria-live="polite">Press Start when you’re ready!</div>
+    <div class="controls">
+      <button class="btn primary" id="startButton">▶ Start Quest</button>
+      <button class="btn secondary" id="customButton" aria-expanded="false" aria-controls="customPanel">⚙️ Custom Game</button>
+      <button class="btn secondary" id="resetButton">↻ Reset</button>
+    </div>
+    <div class="custom-panel" id="customPanel">
+      <label class="custom-field">Start at level
+        <select id="customLevel" aria-label="Choose starting level"></select>
+      </label>
+      <label class="custom-field">Note timer
+        <select id="customSpeed" aria-label="Choose note timer speed">
+          <option value="10000">10 seconds — Practice</option>
+          <option value="8000">8 seconds — Relaxed</option>
+          <option value="6000" selected>6 seconds — Standard</option>
+          <option value="5000">5 seconds — Lively</option>
+          <option value="4000">4 seconds — Quick</option>
+          <option value="3000">3 seconds — Expert</option>
+        </select>
+      </label>
+      <button class="btn primary" id="startCustomButton">▶ Start Custom</button>
+      <div class="custom-note">Melody challenges still use one shared 10-second timer. The final boss speeds up after every hit.</div>
+    </div>
+    <label class="sound"><input type="checkbox" id="soundToggle" checked> 🔊 Piano sound</label>
+
+    <section class="keyboard-section">
+      <div class="keyboard-title">🎹 White keys show A–G • Black keys show both sharp and flat names • <span style="color:#f59e0b">●</span> is Middle C</div>
+      <div class="piano-wrap"><div class="piano" id="piano"><div class="white-keys" id="whiteKeys"></div><div class="black-keys" id="blackKeys"></div></div></div>
+      <div class="typing-help">Tap any piano key to play. The keyboard is sized for comfortable iPad use.</div>
+    </section>
+  </main>
+
+  <script>
+  (() => {
+    "use strict";
+
+    const N = (name, octave) => ({ name, octave });
+    const LEVELS = [
+      { name: "Treble", detail: "5 notes", clef: "treble", notes: [N("C",4),N("D",4),N("E",4),N("F",4),N("G",4)], duration: 6000 },
+      { name: "Treble Extended", detail: "5 notes", clef: "treble", notes: [N("A",4),N("B",4),N("C",5),N("D",5),N("E",5)], duration: 6000, melody: true },
+      { name: "Treble Extended — Speed", detail: "6 notes • 4 seconds", clef: "treble", notes: [N("C",4),N("D",4),N("E",4),N("F",4),N("G",4),N("A",4)], duration: 4000 },
+      { name: "BOSS — Tempo Slime", detail: "review Levels 1–3 • 8 hits", clef: "treble",
+        notes: [N("C",4),N("D",4),N("E",4),N("F",4),N("G",4),N("A",4),N("B",4),N("C",5),N("D",5),N("E",5)],
+        duration: 4800, boss: true, bossHp: 8, bossEmoji: "🦠", bossName: "Tempo Slime" },
+      { name: "Bass", detail: "5 notes", clef: "bass", notes: [N("G",2),N("A",2),N("B",2),N("C",3),N("D",3)], duration: 6000 },
+      { name: "Bass Extended", detail: "5 notes", clef: "bass", notes: [N("E",3),N("F",3),N("G",3),N("A",3),N("B",3)], duration: 6000, melody: true },
+      { name: "Treble & Bass Mixed", detail: "5 + 5 notes", clef: "mixed",
+        trebleNotes: [N("C",4),N("D",4),N("E",4),N("F",4),N("G",4)],
+        bassNotes: [N("G",2),N("A",2),N("B",2),N("C",3),N("D",3)], duration: 5600, melody: true },
+      { name: "BOSS — Grand Staff Ogre", detail: "review Levels 5–7 • 10 hits", clef: "mixed",
+        trebleNotes: [N("C",4),N("D",4),N("E",4),N("F",4),N("G",4)],
+        bassNotes: [N("G",2),N("A",2),N("B",2),N("C",3),N("D",3),N("E",3),N("F",3),N("G",3),N("A",3),N("B",3)],
+        duration: 5200, boss: true, bossHp: 10, bossEmoji: "👹", bossName: "Grand Staff Ogre" },
+      { name: "Treble Extended with Flats", detail: "5 flats", clef: "treble", notes: [N("Db",4),N("Eb",4),N("Gb",4),N("Ab",4),N("Bb",4)], duration: 5600 },
+      { name: "Treble Extended with Sharps", detail: "5 sharps", clef: "treble", notes: [N("C#",4),N("D#",4),N("F#",4),N("G#",4),N("A#",4)], duration: 5400 },
+      { name: "Bass Extended with Flats", detail: "5 flats", clef: "bass", notes: [N("Db",3),N("Eb",3),N("Gb",3),N("Ab",3),N("Bb",3)], duration: 5600 },
+      { name: "Bass Extended with Sharps", detail: "5 sharps", clef: "bass", notes: [N("C#",3),N("D#",3),N("F#",3),N("G#",3),N("A#",3)], duration: 5400, melody: true },
+      { name: "FINAL BOSS — The Fat Dragon", detail: "all notes • speed increases", clef: "mixed",
+        boss: true, finalBoss: true, bossHp: 12, bossEmoji: "🐉", bossName: "Fat Dragon", duration: 6000 }
+    ];
+    const PETS = [
+      { emoji:"🐶", name:"Pip the Puppy" }, { emoji:"🐱", name:"Mochi the Cat" },
+      { emoji:"🐰", name:"Bun-Bun" }, { emoji:"🦊", name:"Flick the Fox" },
+      { emoji:"🐼", name:"Pogo the Panda" }, { emoji:"🐨", name:"Kiki the Koala" },
+      { emoji:"🐸", name:"Bop the Frog" }, { emoji:"🦁", name:"Sunny the Lion" },
+      { emoji:"🐯", name:"Tango the Tiger" }, { emoji:"🐵", name:"Coco the Monkey" },
+      { emoji:"🦉", name:"Opal the Owl" }, { emoji:"🐧", name:"Pebble the Penguin" },
+      { emoji:"🦄", name:"Nova the Unicorn" }
+    ];
+    const REQUIRED = 7;
+    const DRAGON_MAX = 12;
+    const SHARP_NAMES = ["C","C#","D","D#","E","F","F#","G","G#","A","A#","B"];
+    const FLAT_BY_SHARP = { "C#":"Db", "D#":"Eb", "F#":"Gb", "G#":"Ab", "A#":"Bb" };
+    const KEY_BINDINGS = ["z","1","x","2","c","v","4","b","5","n","6","m","a","8","s","9","d","f","-","g","=","h","[","j","q","]","w","\\","e","r",";","t","'","y",",","u","i"];
+    const ALL_FINAL_NOTES = [
+      N("G",2),N("A",2),N("B",2),N("C",3),N("D",3),N("E",3),N("F",3),N("G",3),N("A",3),N("B",3),
+      N("C",4),N("D",4),N("E",4),N("F",4),N("G",4),N("A",4),N("B",4),N("C",5),N("D",5),N("E",5),
+      N("Db",3),N("Eb",3),N("Gb",3),N("Ab",3),N("Bb",3),N("C#",4),N("D#",4),N("F#",4),N("G#",4),N("A#",4)
+    ];
+
+    const $ = id => document.getElementById(id);
+    const ui = {
+      hearts:$("hearts"), pets:$("petsDisplay"), food:$("foodDisplay"), streak:$("streakDisplay"), flow:$("flowDisplay"),
+      level:$("levelNumber"), badge:$("levelBadge"), progress:$("progressFill"), remaining:$("remainingDisplay"),
+      clef:$("clefBadge"), timerFill:$("timerFill"), timerLabel:$("timerLabel"), sequence:$("sequence"),
+      reveal:$("answerReveal"), staff:$("staffContainer"), effects:$("effects"), feedback:$("feedback"),
+      start:$("startButton"), pauseOverlay:$("pauseOverlay"), levelOverlay:$("levelOverlay"), gameOver:$("gameOverOverlay"),
+      activePet:$("activePet"), petName:$("petName"), foodFill:$("foodFill"), petHint:$("petHint"),
+      petTeam:$("petTeam"), dragonZone:$("dragonZone"), dragon:$("dragon"), dragonFill:$("dragonFill"), dragonLabel:$("dragonLabel")
+    };
+
+    let audioCtx = null;
+    let state;
+    const freshState = () => ({
+      started:false, active:false, paused:false, correcting:false, lifeCharged:false, pendingGameOver:false,
+      level:0, lives:3, streak:0, correctInLevel:0, totalCorrect:0, food:0, pets:1,
+      currentNote:null, currentClef:"treble", previousKey:"", sequence:[], sequenceIndex:0, isMelody:false,
+      raf:0, deadline:0, remainingMs:6000, roundDuration:6000, responseStarted:0,
+      recent:[], adaptive:1, dragonHp:DRAGON_MAX, customMode:false, customDuration:null, levelRewarded:false
+    });
+    state = freshState();
+
+    function initAudio() {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+    function midiFromNote(name, octave) {
+      const flatToSharp = {Db:"C#",Eb:"D#",Gb:"F#",Ab:"G#",Bb:"A#"};
+      const normalized = flatToSharp[name] || name;
+      return (octave + 1) * 12 + SHARP_NAMES.indexOf(normalized);
+    }
+    function playTone(note, seconds=.55) {
+      if (!$("soundToggle").checked) return;
+      initAudio();
+      const frequency = 440 * Math.pow(2, (midiFromNote(note.name, note.octave) - 69) / 12);
+      const now = audioCtx.currentTime;
+      const master = audioCtx.createGain();
+      const filter = audioCtx.createBiquadFilter();
+      master.gain.setValueAtTime(.001, now);
+      master.gain.exponentialRampToValueAtTime(.38, now + .01);
+      master.gain.exponentialRampToValueAtTime(.001, now + seconds);
+      filter.type = "lowpass"; filter.frequency.value = 2600;
+      filter.connect(master); master.connect(audioCtx.destination);
+      [[1,.6,"sine"],[2,.16,"triangle"],[3,.07,"triangle"]].forEach(([mult,gain,type]) => {
+        const osc = audioCtx.createOscillator(), g = audioCtx.createGain();
+        osc.type = type; osc.frequency.value = frequency * mult; g.gain.value = gain;
+        osc.connect(g); g.connect(filter); osc.start(now); osc.stop(now + seconds);
+      });
+    }
+    function notesMatch(played, target) { return midiFromNote(played.name, played.octave) === midiFromNote(target.name, target.octave); }
+    function noteKey(n) { return `${n.name}${n.octave}`; }
+    function displayNote(n) { return `${n.name.replace("#","♯").replace("b","♭")}${n.octave}`; }
+
+    function buildKeyboard() {
+      const whites = $("whiteKeys"), blacks = $("blackKeys");
+      const all = [];
+      for (let midi = 43; midi <= 84; midi++) {
+        const pc = midi % 12, octave = Math.floor(midi / 12) - 1;
+        all.push({ name:SHARP_NAMES[pc], octave, midi, black:SHARP_NAMES[pc].includes("#") });
+      }
+      const whiteNotes = all.filter(n => !n.black);
+      whiteNotes.forEach((n, index) => {
+        const keyIndex = all.indexOf(n), el = document.createElement("button");
+        el.type = "button"; el.className = "white-key" + (n.name === "C" && n.octave === 4 ? " middle-c" : "");
+        el.dataset.name = n.name; el.dataset.octave = n.octave;
+        el.setAttribute("aria-label", displayNote(n));
+        el.innerHTML = `<span class="note-label">${n.name}</span>`;
+        whites.appendChild(el);
+        n.whiteIndex = index;
+      });
+      all.filter(n => n.black).forEach(n => {
+        const keyIndex = all.indexOf(n), previousWhites = all.slice(0,keyIndex).filter(x => !x.black).length;
+        const el = document.createElement("button"), flat = FLAT_BY_SHARP[n.name];
+        el.type = "button"; el.className = "black-key";
+        el.style.setProperty("--white-before", previousWhites);
+        el.dataset.name = n.name; el.dataset.octave = n.octave;
+        el.setAttribute("aria-label", `${n.name} or ${flat}, octave ${n.octave}`);
+        el.innerHTML = `${n.name.replace("#","♯")}<br>${flat.replace("b","♭")}`;
+        blacks.appendChild(el);
+      });
+      $("piano").addEventListener("pointerdown", event => {
+        const key = event.target.closest(".white-key,.black-key");
+        if (!key) return;
+        event.preventDefault();
+        playInput({ name:key.dataset.name, octave:Number(key.dataset.octave) });
+      });
+    }
+    function highlightKey(note, correction=false) {
+      const midi = midiFromNote(note.name, note.octave);
+      const sharp = SHARP_NAMES[midi % 12], octave = Math.floor(midi / 12) - 1;
+      const key = document.querySelector(`[data-name="${sharp}"][data-octave="${octave}"]`);
+      if (!key) return;
+      key.classList.add("active");
+      key.scrollIntoView({ block:"nearest", inline:"center", behavior:"smooth" });
+      setTimeout(() => key.classList.remove("active"), correction ? 850 : 180);
+    }
+
+    function diatonicIndex(name, octave) {
+      const base = name[0], order = {C:0,D:1,E:2,F:3,G:4,A:5,B:6};
+      return octave * 7 + order[base];
+    }
+    function makeStaff(note, clef) {
+      ui.staff.innerHTML = "";
+      const el = document.createElement("div");
+      el.className = "falling-staff";
+      el.style.top = "-190px";
+      const reference = clef === "treble" ? diatonicIndex("E",4) : diatonicIndex("G",2);
+      const bottomLineY = 102;
+      const noteY = bottomLineY - (diatonicIndex(note.name,note.octave) - reference) * 7.5;
+      const accidental = note.name.includes("#") ? "♯" : note.name.includes("b") ? "♭" : "";
+      const stemDown = noteY < 70;
+      const stemTop = stemDown ? noteY : noteY - 35;
+      let ledgers = "";
+      for (let y = 117; y <= noteY + 2; y += 15) if (noteY >= 116) ledgers += `<span class="ledger" style="top:${y}px"></span>`;
+      for (let y = 27; y >= noteY - 2; y -= 15) if (noteY <= 28) ledgers += `<span class="ledger" style="top:${y}px"></span>`;
+      el.innerHTML = `<div class="parachute" aria-hidden="true"><span class="parachute-canopy"></span><span class="parachute-lines"></span></div><div class="staff-card">
+        <div class="staff-lines"></div><div class="clef-symbol ${clef}">${clef === "treble" ? "𝄞" : "𝄢"}</div>
+        ${ledgers}${accidental ? `<span class="accidental" style="top:${noteY-9}px">${accidental}</span>` : ""}
+        <span class="note-head" style="top:${noteY-7}px"></span>
+        <span class="note-stem ${stemDown ? "down" : ""}" style="top:${stemTop}px"></span>
+      </div>`;
+      ui.staff.appendChild(el);
+      return el;
+    }
+
+    function cancelClock() { if (state.raf) cancelAnimationFrame(state.raf); state.raf = 0; }
+    function beginClock(duration, preserveRemaining=false) {
+      cancelClock();
+      if (!preserveRemaining) {
+        state.roundDuration = duration;
+        state.remainingMs = duration;
+        state.responseStarted = performance.now();
+      }
+      state.deadline = performance.now() + state.remainingMs;
+      const tick = now => {
+        if (!state.active || state.paused || state.correcting) return;
+        state.remainingMs = Math.max(0, state.deadline - now);
+        const ratio = state.remainingMs / state.roundDuration;
+        ui.timerFill.style.transform = `scaleX(${ratio})`;
+        ui.timerLabel.textContent = `${(state.remainingMs/1000).toFixed(1)}s`;
+        const staff = ui.staff.firstElementChild;
+        if (staff) staff.style.top = `${-190 + (315 * (1-ratio))}px`;
+        if (state.remainingMs > 0) state.raf = requestAnimationFrame(tick);
+        else timeOut();
+      };
+      state.raf = requestAnimationFrame(tick);
+    }
+    function pauseClock() {
+      state.remainingMs = Math.max(0, state.deadline - performance.now());
+      cancelClock();
+    }
+
+    function poolForLevel(level, clefChoice=null) {
+      const config = LEVELS[level];
+      if (config.finalBoss) return ALL_FINAL_NOTES.filter(n => clefChoice === "bass" ? n.octave <= 3 : n.octave >= 4);
+      if (config.clef === "mixed") return clefChoice === "bass" ? config.bassNotes : config.trebleNotes;
+      return config.notes;
+    }
+    function bossMax(config=LEVELS[state.level]) { return config.bossHp || DRAGON_MAX; }
+    function chooseClef(config) {
+      if (config.clef !== "mixed") return config.clef;
+      return Math.random() < .5 ? "treble" : "bass";
+    }
+    function uniqueChoice(pool, excluded=new Set()) {
+      const choices = pool.filter(n => !excluded.has(noteKey(n)));
+      return (choices.length ? choices : pool)[Math.floor(Math.random() * (choices.length || pool.length))];
+    }
+    function makeMelody(pool, count) {
+      const copy = [...pool].sort(() => Math.random() - .5);
+      return copy.slice(0, Math.min(5, count, copy.length));
+    }
+    function shouldStartMelody(config) {
+      return config.melody && state.correctInLevel > 0 && state.correctInLevel % 4 === 0;
+    }
+    function adaptiveDuration(config) {
+      const baseDuration = state.customDuration || config.duration;
+      if (config.finalBoss) return Math.max(2500, baseDuration - (DRAGON_MAX-state.dragonHp)*280);
+      if (state.customMode) return baseDuration;
+      return Math.round(config.duration * state.adaptive);
+    }
+    function updateAdaptive(success, usedRatio=1) {
+      state.recent.push({success, usedRatio});
+      state.recent = state.recent.slice(-6);
+      const misses = state.recent.filter(r => !r.success).length;
+      const quick = state.recent.filter(r => r.success && r.usedRatio < .5).length;
+      if (misses >= 2) state.adaptive = Math.min(1.35, state.adaptive + .1);
+      else if (quick >= 4 && misses === 0) state.adaptive = Math.max(.86, state.adaptive - .06);
+      else state.adaptive += (1 - state.adaptive) * .2;
+    }
+
+    function startRound() {
+      const config = LEVELS[state.level];
+      state.active = true; state.paused = false; state.correcting = false; state.lifeCharged = false; state.pendingGameOver = false;
+      state.currentClef = chooseClef(config);
+      const pool = poolForLevel(state.level, state.currentClef);
+      state.isMelody = shouldStartMelody(config);
+      state.sequence = state.isMelody ? makeMelody(pool, 3 + Math.floor(state.correctInLevel/4)) : [];
+      state.sequenceIndex = 0;
+      state.currentNote = state.isMelody
+        ? state.sequence[0]
+        : uniqueChoice(pool, new Set([state.previousKey]));
+      state.previousKey = noteKey(state.currentNote);
+      ui.reveal.classList.remove("show");
+      ui.feedback.textContent = state.isMelody ? "🎵 Melody challenge: one 10-second timer for the whole melody!" : "";
+      ui.feedback.className = state.isMelody ? "feedback hurry" : "feedback";
+      renderSequence();
+      updateClef();
+      makeStaff(state.currentNote, state.currentClef);
+      beginClock(state.isMelody ? 10000 : adaptiveDuration(config));
+      ui.start.textContent = "⏸ Pause";
+    }
+    function renderSequence() {
+      ui.sequence.innerHTML = "";
+      ui.sequence.classList.toggle("show", state.isMelody && state.sequence.length > 0);
+      state.sequence.forEach((n,index) => {
+        const dot = document.createElement("span");
+        dot.className = "sequence-dot" + (index < state.sequenceIndex ? " done" : index === state.sequenceIndex ? " current" : "");
+        dot.textContent = index < state.sequenceIndex ? "✓" : index+1;
+        dot.title = index < state.sequenceIndex ? displayNote(n) : `Melody note ${index+1}`;
+        ui.sequence.appendChild(dot);
+      });
+    }
+    function updateClef() { ui.clef.textContent = `${state.currentClef === "treble" ? "𝄞 Treble" : "𝄢 Bass"} Clef`; }
+
+    function timeOut() {
+      if (!state.active) return;
+      updateAdaptive(false);
+      enterCorrection(`⏰ Time’s up. The correct note is ${displayNote(state.currentNote)}.`);
+    }
+    function enterCorrection(message) {
+      if (!state.lifeCharged) {
+        state.lifeCharged = true;
+        state.lives--;
+        state.streak = 0;
+        state.pendingGameOver = state.lives <= 0;
+        updateHearts();
+      }
+      state.correcting = true;
+      pauseClock();
+      ui.reveal.textContent = `Play ${displayNote(state.currentNote)} to continue`;
+      ui.reveal.classList.add("show");
+      ui.feedback.textContent = `${message} Now play that note.`;
+      ui.feedback.className = "feedback wrong";
+      playTone(state.currentNote,.7);
+      highlightKey(state.currentNote,true);
+      updateUI();
+    }
+    function playInput(played) {
+      playTone(played);
+      highlightKey(played);
+      if (!state.active || state.paused) return;
+      if (notesMatch(played,state.currentNote)) {
+        state.correcting ? correctedAnswer() : correctAnswer();
+      } else if (state.correcting) {
+        ui.feedback.textContent = `Try again — find ${displayNote(state.currentNote)}. No extra life is lost.`;
+        ui.feedback.className = "feedback wrong";
+        highlightKey(state.currentNote,true);
+      } else {
+        updateAdaptive(false);
+        enterCorrection(`That key was not the note on the staff.`);
+      }
+    }
+    function correctedAnswer() {
+      ui.reveal.classList.remove("show");
+      ui.feedback.textContent = `✅ Yes — that is ${displayNote(state.currentNote)}. You fixed it!`;
+      ui.feedback.className = "feedback correct";
+      state.correcting = false;
+      if (state.pendingGameOver) {
+        state.active = false;
+        setTimeout(showGameOver,700);
+      } else {
+        state.active = false;
+        setTimeout(startRound,700);
+      }
+    }
+    function correctAnswer() {
+      const config = LEVELS[state.level];
+      if (state.isMelody && state.sequenceIndex < state.sequence.length-1) {
+        state.sequenceIndex++;
+        state.currentNote = state.sequence[state.sequenceIndex];
+        state.previousKey = noteKey(state.currentNote);
+        renderSequence();
+        makeStaff(state.currentNote,state.currentClef);
+        ui.feedback.textContent = "✅ Great! Keep going — the same timer is still running.";
+        ui.feedback.className = "feedback correct";
+        return;
+      }
+      const usedRatio = 1 - state.remainingMs/state.roundDuration;
+      updateAdaptive(true,usedRatio);
+      state.active = false; cancelClock();
+      state.streak++; state.totalCorrect++; state.correctInLevel++; state.food++;
+      feedPet();
+      sparkle(config.boss ? "⚔️" : "🥕");
+      if (config.boss) {
+        state.dragonHp = Math.max(0,state.dragonHp-1);
+        ui.dragon.classList.add("hit");
+        setTimeout(() => ui.dragon.classList.remove("hit"),360);
+        ui.feedback.textContent = state.dragonHp
+          ? `⚔️ Your pets hit ${config.bossName}! ${state.dragonHp} power left.`
+          : `🏆 ${config.bossName} is defeated!`;
+      } else {
+        ui.feedback.textContent = state.isMelody ? "🌟 Whole melody complete — your pet loved that snack!" : "🌟 Correct! Your pet earned a snack!";
+      }
+      ui.feedback.className = "feedback correct";
+      updateUI();
+      if (config.finalBoss && state.dragonHp === 0) {
+        setTimeout(showVictory,900);
+      } else if (config.boss && state.dragonHp === 0) {
+        setTimeout(showLevelComplete,750);
+      } else if (!config.boss && state.correctInLevel >= REQUIRED) {
+        setTimeout(showLevelComplete,750);
+      } else {
+        setTimeout(startRound,700);
+      }
+    }
+
+    function feedPet() {
+      const pet = PETS[Math.min(state.pets-1,PETS.length-1)];
+      ui.petHint.textContent = `${pet.emoji} ${pet.name} munched a snack!`;
+      ui.activePet.classList.remove("fed");
+      void ui.activePet.offsetWidth;
+      ui.activePet.classList.add("fed");
+      setTimeout(()=>ui.activePet.classList.remove("fed"),700);
+    }
+    function activePetIndex() { return Math.min(state.pets-1, PETS.length-1); }
+    function updatePets() {
+      const config = LEVELS[state.level];
+      const pet = PETS[activePetIndex()];
+      ui.activePet.textContent = pet.emoji; ui.petName.textContent = pet.name;
+      ui.petTeam.innerHTML = PETS.slice(0,state.pets).map((p,index)=>`<span class="pet-bubble" style="animation-delay:${index*.04}s" title="${p.name}">${p.emoji}</span>`).join("");
+      const maximum = bossMax(config);
+      const fedThisLevel = config.boss ? maximum-state.dragonHp : state.correctInLevel;
+      const levelGoal = config.boss ? maximum : REQUIRED;
+      ui.foodFill.style.width = `${Math.min(100,fedThisLevel/levelGoal*100)}%`;
+      ui.pets.textContent = state.pets; ui.food.textContent = state.food;
+      ui.dragonZone.classList.toggle("show",Boolean(config.boss));
+      ui.dragon.textContent = config.bossEmoji || "🐉";
+      ui.dragonFill.style.width = `${state.dragonHp/maximum*100}%`;
+      ui.dragonLabel.textContent = `${config.bossName || "Boss"} power: ${state.dragonHp}`;
+    }
+    function updateHearts() {
+      ui.hearts.innerHTML = [0,1,2].map(i=>`<span class="heart ${i>=state.lives?"lost":""}">❤️</span>`).join("");
+      ui.hearts.setAttribute("aria-label",`${state.lives} lives`);
+    }
+    function flowName() {
+      if (state.adaptive > 1.1) return "Gentle";
+      if (state.adaptive < .94) return "Brisk";
+      return "Steady";
+    }
+    function updateUI() {
+      const config = LEVELS[state.level], goal = config.boss ? bossMax(config) : REQUIRED;
+      ui.level.textContent = state.level+1;
+      ui.badge.textContent = `Level ${state.level+1} — ${config.name} (${config.detail})`;
+      ui.progress.style.width = `${(config.boss ? (goal-state.dragonHp)/goal : state.correctInLevel/goal)*100}%`;
+      ui.remaining.textContent = config.boss ? state.dragonHp : Math.max(0,goal-state.correctInLevel);
+      ui.streak.textContent = state.streak; ui.flow.textContent = flowName();
+      updatePets(); updateHearts(); updateClef();
+    }
+    function sparkle(symbol) {
+      const el = document.createElement("span");
+      el.className = "spark"; el.textContent = symbol; el.style.left = "50%"; el.style.top = "48%";
+      ui.effects.appendChild(el); setTimeout(()=>el.remove(),900);
+    }
+
+    function pauseGame() {
+      if (!state.active || state.paused || state.correcting) return;
+      state.paused = true; pauseClock();
+      ui.pauseOverlay.classList.add("show"); ui.start.textContent = "▶ Resume";
+    }
+    function resumeGame() {
+      if (!state.paused) return;
+      state.paused = false; ui.pauseOverlay.classList.remove("show"); ui.start.textContent = "⏸ Pause";
+      beginClock(state.roundDuration,true);
+    }
+    function showLevelComplete() {
+      state.active=false; cancelClock();
+      if (!state.levelRewarded && state.pets < PETS.length) {
+        state.pets++;
+        state.levelRewarded=true;
+      }
+      const newPet=PETS[Math.min(state.pets-1,PETS.length-1)];
+      $("newPetEmoji").textContent=newPet.emoji;
+      $("newPetName").textContent=newPet.name;
+      $("levelCompleteText").textContent = `${newPet.name} joined your team and is ready for Level ${state.level+2}!`;
+      updateUI();
+      ui.levelOverlay.classList.add("show");
+    }
+    function nextLevel() {
+      ui.levelOverlay.classList.remove("show");
+      state.level++; state.correctInLevel=0; state.adaptive=1; state.recent=[]; state.previousKey=""; state.levelRewarded=false;
+      state.lives=3; state.dragonHp=bossMax(LEVELS[state.level]);
+      updateUI(); startRound();
+    }
+    function showGameOver() {
+      state.active=false; cancelClock(); ui.staff.innerHTML="";
+      $("gameOverTitle").textContent = "💛 Good Practice!";
+      $("gameOverText").textContent = `Your ${state.pets} pet${state.pets===1?"":"s"} enjoyed ${state.food} snack${state.food===1?"":"s"}. Try again and grow the team!`;
+      ui.gameOver.classList.add("show");
+    }
+    function showVictory() {
+      state.active=false; cancelClock(); ui.staff.innerHTML="";
+      $("gameOverTitle").textContent = "🏆 Dragon Defeated!";
+      $("gameOverText").textContent = `${PETS.slice(0,state.pets).map(p=>p.emoji).join(" ")} used music power to save the kingdom!`;
+      ui.gameOver.classList.add("show");
+    }
+    function startGame() {
+      initAudio(); state=freshState(); state.started=true;
+      [ui.gameOver,ui.levelOverlay,ui.pauseOverlay].forEach(x=>x.classList.remove("show"));
+      ui.petHint.textContent="Every correct note feeds your pet. Complete the level to collect a new friend!";
+      updateUI(); startRound();
+    }
+    function startCustomGame() {
+      initAudio();
+      const chosenLevel = Number($("customLevel").value);
+      const chosenDuration = Number($("customSpeed").value);
+      state=freshState();
+      state.started=true;
+      state.customMode=true;
+      state.customDuration=chosenDuration;
+      state.level=chosenLevel;
+      state.pets=Math.min(PETS.length, chosenLevel+1);
+      state.food=chosenLevel*REQUIRED;
+      state.dragonHp=bossMax(LEVELS[chosenLevel]);
+      [ui.gameOver,ui.levelOverlay,ui.pauseOverlay].forEach(x=>x.classList.remove("show"));
+      $("customPanel").classList.remove("show");
+      $("customButton").setAttribute("aria-expanded","false");
+      ui.petHint.textContent=LEVELS[chosenLevel].boss
+        ? `Your custom pet team is ready to battle ${LEVELS[chosenLevel].bossName}!`
+        : "Custom game ready — correct notes feed your pet team.";
+      updateUI();
+      startRound();
+    }
+    function populateLevelSelector() {
+      $("customLevel").innerHTML=LEVELS.map((level,index) =>
+        `<option value="${index}">Level ${index+1} — ${level.name}</option>`
+      ).join("");
+    }
+    function resetGame() {
+      cancelClock(); state=freshState();
+      [ui.gameOver,ui.levelOverlay,ui.pauseOverlay].forEach(x=>x.classList.remove("show"));
+      ui.staff.innerHTML=""; ui.sequence.classList.remove("show"); ui.reveal.classList.remove("show");
+      ui.timerFill.style.transform="scaleX(1)"; ui.timerLabel.textContent="6.0s";
+      ui.feedback.textContent="Press Start when you’re ready!"; ui.feedback.className="feedback";
+      ui.start.textContent="▶ Start Quest"; updateUI();
+    }
+
+    ui.start.addEventListener("click",()=> {
+      if (!state.started) startGame();
+      else if (state.paused) resumeGame();
+      else pauseGame();
+    });
+    $("customButton").addEventListener("click",()=> {
+      const panel=$("customPanel");
+      const willShow=!panel.classList.contains("show");
+      panel.classList.toggle("show",willShow);
+      $("customButton").setAttribute("aria-expanded",String(willShow));
+      if (willShow && state.active && !state.paused && !state.correcting) pauseGame();
+    });
+    $("startCustomButton").addEventListener("click",startCustomGame);
+    $("resumeButton").addEventListener("click",resumeGame);
+    $("resetButton").addEventListener("click",resetGame);
+    $("restartButton").addEventListener("click",startGame);
+    $("nextLevelButton").addEventListener("click",nextLevel);
+    document.addEventListener("keydown",event=>{
+      if (event.repeat) return;
+      const index=KEY_BINDINGS.indexOf(event.key.toLowerCase());
+      if (index<0) return;
+      event.preventDefault();
+      const midi=43+index;
+      playInput({name:SHARP_NAMES[midi%12],octave:Math.floor(midi/12)-1});
+    });
+
+    populateLevelSelector();
+    buildKeyboard();
+    updateUI();
+  })();
+  </script>
+</body>
+</html>
